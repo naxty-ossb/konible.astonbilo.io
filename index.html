@@ -1,0 +1,177 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Bilim ve Teknik Portalı</title>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-database-compat.js"></script>
+    
+    <style>
+        /* FOTOĞRAFLARDAKİ TASARIMIN BİREBİR KODU */
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(180deg, #b13c31 0%, #298132 50%, #298132 100%); /* Fotoğraftaki renk geçişi */
+            min-height: 100vh;
+        }
+
+        /* Yan Menü (Fotoğraftaki gibi siyah) */
+        .sidebar {
+            position: fixed; left: -250px; width: 250px; height: 100%;
+            background: #111; color: white; transition: 0.3s; z-index: 1000;
+        }
+        .sidebar.active { left: 0; }
+        .sidebar div { padding: 15px 25px; cursor: pointer; border-bottom: 1px solid #222; }
+        .sidebar div:hover { background: #333; }
+
+        /* Ana İçerik */
+        .container {
+            max-width: 900px; margin: auto; padding: 20px; text-align: center;
+        }
+        h1 { color: white; font-size: 32px; margin-top: 50px; }
+        p.sub-title { color: #eee; margin-bottom: 40px; }
+
+        /* Beyaz Kart Yapısı */
+        .card {
+            background: white; border-radius: 20px; padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2); text-align: left;
+            margin-bottom: 30px;
+        }
+        .card img { width: 100%; border-radius: 15px; margin-top: 15px; }
+
+        /* Bot ve Sorgu Alanı */
+        .sorgu-box {
+            background: #1abc9c; color: white; border: none;
+            width: 100%; padding: 15px; border-radius: 10px;
+            font-weight: bold; cursor: pointer; margin-top: 10px;
+        }
+        input, select {
+            width: 100%; padding: 12px; margin: 10px 0;
+            border: 1px solid #ddd; border-radius: 8px;
+        }
+
+        /* Patron Paneli */
+        #admin-panel {
+            display: none; border: 2px dashed #1abc9c; padding: 20px;
+            margin-top: 20px; border-radius: 15px;
+        }
+
+        .menu-btn {
+            position: fixed; top: 20px; left: 20px;
+            background: #111; color: white; border: none;
+            padding: 10px 15px; border-radius: 5px; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <button class="menu-btn" onclick="toggleMenu()">☰</button>
+
+    <div class="sidebar" id="sidebar">
+        <div onclick="showPage('home')">🏠 Ana Sayfa</div>
+        <div onclick="showPage('arsiv')">📚 Arşiv</div>
+        <div onclick="showPage('bot')">🤖 Bilim Botu</div>
+    </div>
+
+    <div class="container" id="main-content">
+        </div>
+
+    <script>
+        // 1. FIREBASE BAĞLANTISI (Burayı kendi Firebase bilgilerine göre güncelleyebiliriz)
+        const firebaseConfig = {
+            databaseURL: "https://senin-projen-varsayilan.firebaseio.com" 
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // 2. SAYFA YÖNETİMİ
+        function showPage(page) {
+            const content = document.getElementById('main-content');
+            toggleMenu(false);
+
+            if(page === 'home') {
+                content.innerHTML = `
+                    <h1>Bilim ve Keşif Portalı</h1>
+                    <p class="sub-title">Evrenin sırlarını keşfetmeye hazır mısınız?</p>
+                    <div class="card">
+                        <h2>Günün Keşfi 🚀</h2>
+                        <p>Bilim, her gün yeni bir kapı aralar. Bugün hangi gerçeği öğreneceksin?</p>
+                        <img src="https://picsum.photos/800/400" id="gunun-resmi">
+                    </div>
+                `;
+            } else if(page === 'bot') {
+                content.innerHTML = `
+                    <div class="card">
+                        <h2>Bilim Botu v3</h2>
+                        <input type="text" id="pass" placeholder="patron123">
+                        <button class="sorgu-box" onclick="checkPatron()">Sorgula</button>
+                        
+                        <div id="admin-panel">
+                            <h3>🔐 Sistem Yetkisi Onaylandı.</h3>
+                            <div style="background:#f9f9f9; padding:15px; border-radius:10px;">
+                                <h4>🎨 Üs Yönetimi</h4>
+                                Zemin Rengi: <input type="color" id="bg-color" onchange="changeStyle()">
+                                Yazı Karakteri: 
+                                <select id="font-select" onchange="changeStyle()">
+                                    <option value="Arial">Modern</option>
+                                    <option value="'Courier New'">Teknik (Kod)</option>
+                                    <option value="Georgia">Kitap Kurdu</option>
+                                </select>
+                                <hr>
+                                <h4>✍️ Yeni Veri Girişi</h4>
+                                <input type="text" id="new-title" placeholder="Başlık">
+                                <input type="text" id="new-img" placeholder="Resim Linki">
+                                <button class="sorgu-box" onclick="pushToCloud()">SİSTEMİ GÜNCELLE</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // 3. CANLI VERİ GÖNDERME (Herkesin görmesini sağlayan fonksiyon)
+        function pushToCloud() {
+            const title = document.getElementById('new-title').value;
+            const img = document.getElementById('new-img').value;
+
+            // Firebase'e yazıyoruz
+            db.ref('arsiv').push({
+                baslik: title,
+                resim: img,
+                tarih: Date.now()
+            });
+
+            alert("Veri buluta gönderildi! Herkesin ekranında güncellenecek.");
+        }
+
+        // 4. CANLI VERİ DİNLEME (Başka biri ekleme yapınca anında çalışır)
+        db.ref('arsiv').on('child_added', (snapshot) => {
+            const data = snapshot.val();
+            console.log("Yeni veri geldi:", data);
+            // Burada arşive ekleme kodlarını çalıştırabilirsin
+        });
+
+        // 5. YARDIMCI FONKSİYONLAR
+        function checkPatron() {
+            if(document.getElementById('pass').value === "patron123") {
+                document.getElementById('admin-panel').style.display = "block";
+            }
+        }
+
+        function changeStyle() {
+            const color = document.getElementById('bg-color').value;
+            document.body.style.background = color;
+            // Burayı da Firebase'e bağlarsan, sen rengi değiştirdiğin an herkesin ekranı değişir!
+        }
+
+        function toggleMenu(open) {
+            const side = document.getElementById('sidebar');
+            if(open === false) side.classList.remove('active');
+            else side.classList.toggle('active');
+        }
+
+        window.onload = () => showPage('home');
+    </script>
+</body>
+</html>
